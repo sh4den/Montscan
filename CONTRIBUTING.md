@@ -22,7 +22,7 @@ Open an issue describing what you're trying to do and why the current options do
 
 ## Development setup
 
-You need Rust 1.92 or newer and, to test naming end to end, a running [Ollama](https://ollama.ai/) with a vision model.
+You need Rust 1.92 or newer and, to test naming end to end, either a running [Ollama](https://ollama.ai/) with a vision model or a Gemini API key (`AI_PROVIDER=gemini GEMINI_API_KEY=...`).
 
 ```bash
 git clone https://github.com/sh4den/Montscan.git
@@ -34,13 +34,13 @@ cp .env.example .env    # then edit it
 To run it locally:
 
 ```bash
-export $(grep -v '^#' .env | xargs)
+set -a; source .env; set +a
 RUST_LOG=debug cargo run
 ```
 
 Ports below 1024 (like the default FTP port 21) need extra privileges on Linux. During development it's easier to set `FTP_PORT=2121`.
 
-The unit tests don't need Ollama or any network services.
+The unit tests don't need Ollama, Gemini or any network services.
 
 ## Before opening a pull request
 
@@ -57,7 +57,7 @@ Clippy should report no warnings. If you change behaviour, add or update tests f
 ## Code layout
 
 - `src/ingress/` holds one module per way of receiving files. Each implements the `Ingress` trait from `src/ingress/mod.rs` and hands finished PDFs to the `DocumentProcessor` by calling `ingress::dispatch`. An ingress should not know anything about naming or delivery.
-- `src/agent/` renders the first page of a PDF and asks Ollama for a filename.
+- `src/agent/` renders the first page of a PDF and asks an AI provider (`ollama.rs` or `gemini.rs`) for a filename. Prompt and filename cleanup shared by providers live in `naming.rs`; `NamingProvider` in `mod.rs` picks the provider.
 - `src/egress/` delivers the renamed file (WebDAV, Samba, or a local move).
 - `src/config.rs` and `src/env.rs` read settings from environment variables.
 

@@ -27,9 +27,12 @@
 
 ## Self-hosted naming and filing for scanned documents
 
-**Montscan** receives scanned documents from your network scanner, reads them with a local Ollama vision model, gives each file a descriptive, dated name, and delivers it wherever you keep your documents. It speaks FTP, SFTP, SCP and SMB, so most scanners work with it without extra software.
+**Montscan** receives scanned documents from your network scanner, reads them with a vision model, gives each file a descriptive, dated name, and delivers it wherever you keep your documents. It speaks FTP, SFTP, SCP and SMB, so most scanners work with it without extra software.
 
-Naming runs locally through Ollama, so your documents are never sent to a third-party AI service and no API key is needed.
+By default, naming runs locally through Ollama, so your documents are never sent to a third-party AI service and no API key is needed. If your machine can't run a vision model, you can use the Google Gemini API instead (see [Naming](#naming-ollama-or-gemini)).
+
+> [!WARNING]
+> With Gemini, the first page of every scan is sent to Google. Don't use it for documents that must stay on your network.
 
 ---
 
@@ -46,7 +49,7 @@ If it's useful to you, a star on GitHub is appreciated.
 ## Features
 
 - Receives scans over FTP, SFTP or legacy SCP, by polling a remote SMB share, or by watching a local folder
-- Reads each document with an Ollama vision model and generates a dated, descriptive filename
+- Reads each document with a local Ollama vision model, or the Gemini API, and generates a dated, descriptive filename
 - Delivers the result to WebDAV (Nextcloud, ownCloud, etc.), an SMB/CIFS share, or a local output folder (or renames it in place)
 - Ships as a single binary and a Docker Compose setup
 
@@ -113,6 +116,7 @@ Montscan is a single Rust crate with all code in `src/`. It doesn't need any ext
 
 - Rust 1.92 or newer, if you build from source
 - [Ollama](https://ollama.ai/) with a vision model, such as `qwen3-vl:8b` (the default), `llava` or `llama3.2-vision`
+- Alternatively, a [Gemini API key](https://aistudio.google.com/apikey) if you can't run Ollama
 - Optionally, a WebDAV server or SMB share to deliver files to
 
 ## Installation
@@ -223,7 +227,17 @@ This is the legacy SCP protocol (`scp -t`), which is what most scanners and `scp
 | `SAMBA_SHARE` | Destination share | `scans` |
 | `SAMBA_PATH` | Path within the share | `scans` |
 
-### Naming (Ollama)
+### Naming (Ollama or Gemini)
+
+| Variable | Description | Default |
+|---|---|---|
+| `AI_PROVIDER` | `ollama` or `gemini`. If unset, Gemini is used when `GEMINI_API_KEY` is set, Ollama otherwise | *(auto)* |
+| `GEMINI_API_KEY` | Google Gemini API key. Required when the provider is `gemini`; Montscan refuses to start without it | |
+| `GEMINI_MODEL` | Gemini model (must accept images) | `gemini-3.5-flash-lite` |
+| `GEMINI_TIMEOUT` | Seconds to wait before falling back to a timestamped name | `120` |
+| `GEMINI_IMAGE_MAX_SIZE` | Longest side, in pixels, of the page image sent to Gemini | `1536` |
+
+The Ollama settings below only apply when the provider is `ollama`. `MAX_CONCURRENT_DOCUMENTS` and `LANGUAGE` apply to both.
 
 | Variable | Description | Default |
 |---|---|---|
@@ -277,7 +291,7 @@ FTP_ENABLED=false
 ```bash
 cp .env.example .env
 # edit .env
-export $(grep -v '^#' .env | xargs)
+set -a; source .env; set +a
 ./target/release/montscan
 ```
 
@@ -302,7 +316,7 @@ COMPOSE_PROFILES=gpu
 OLLAMA_GPU_COUNT=1
 ```
 
-Leave `COMPOSE_PROFILES=cpu` (or unset) for CPU only.
+Leave `COMPOSE_PROFILES=cpu` (or unset) for CPU only. If you use Gemini, set `COMPOSE_PROFILES=` (empty) so the Ollama container isn't started.
 
 Follow the logs with `docker-compose logs -f` and stop everything with `docker-compose down`.
 
