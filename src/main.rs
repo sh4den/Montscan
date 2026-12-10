@@ -13,7 +13,7 @@ use ingress::Processor;
 use tokio::task::JoinSet;
 use tracing_subscriber::EnvFilter;
 
-use agent::Agent;
+use agent::{Agent, NamingProvider};
 use banner::IngressEntry;
 use config::Config;
 use egress::Egress;
@@ -109,9 +109,14 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let provider = NamingProvider::from_config(&cfg);
+    if let Err(e) = provider.validate() {
+        tracing::error!("{e:#}");
+        return ExitCode::FAILURE;
+    }
     let processor: Processor = Arc::new(Agent::new(
         http,
-        cfg.ollama,
+        provider,
         egress,
         cfg.max_concurrent_documents,
     ));
