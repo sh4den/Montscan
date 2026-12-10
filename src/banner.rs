@@ -65,6 +65,7 @@ pub fn print(cfg: &Config, ingresses: &[IngressEntry]) {
     let image_max_size = match cfg.ai {
         AiProvider::Ollama => cfg.ollama.image_max_size,
         AiProvider::Gemini => cfg.gemini.image_max_size,
+        AiProvider::Claude => cfg.claude.image_max_size,
     };
 
     match cfg.ai {
@@ -103,6 +104,22 @@ pub fn print(cfg: &Config, ingresses: &[IngressEntry]) {
                 (
                     "API key",
                     if cfg.gemini.api_key.is_empty() {
+                        "missing".to_string()
+                    } else {
+                        "configured".to_string()
+                    },
+                ),
+            ],
+        ),
+        AiProvider::Claude => section(
+            "🤖",
+            "AI Processing (Claude)",
+            &[
+                ("Model", cfg.claude.model.clone()),
+                ("Timeout", format!("{}s", cfg.claude.timeout.as_secs())),
+                (
+                    "API key",
+                    if cfg.claude.api_key.is_empty() {
                         "missing".to_string()
                     } else {
                         "configured".to_string()

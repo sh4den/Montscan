@@ -1,3 +1,4 @@
+mod claude;
 mod gemini;
 mod naming;
 mod ollama;
@@ -7,16 +8,18 @@ use std::path::PathBuf;
 
 use anyhow::bail;
 
-use crate::config::{AiProvider, Config, GeminiConfig, OllamaConfig};
+use crate::config::{AiProvider, ClaudeConfig, Config, GeminiConfig, OllamaConfig};
 use crate::egress::Egress;
 use crate::ingress::{DocumentProcessor, Outcome};
 use async_trait::async_trait;
 use tokio::sync::Semaphore;
 
-/// Which AI provider generates the filenames: Ollama (local) or Google Gemini.
+/// Which AI provider generates the filenames: Ollama (local), Google Gemini or
+/// Anthropic Claude.
 pub enum NamingProvider {
     Ollama(OllamaConfig),
     Gemini(GeminiConfig),
+    Claude(ClaudeConfig),
 }
 
 impl NamingProvider {
@@ -24,6 +27,7 @@ impl NamingProvider {
         match cfg.ai {
             AiProvider::Ollama => Self::Ollama(cfg.ollama.clone()),
             AiProvider::Gemini => Self::Gemini(cfg.gemini.clone()),
+            AiProvider::Claude => Self::Claude(cfg.claude.clone()),
         }
     }
 
@@ -37,6 +41,12 @@ impl NamingProvider {
                 }
                 Ok(())
             }
+            Self::Claude(c) => {
+                if c.api_key.is_empty() {
+                    bail!("Claude provider selected but ANTHROPIC_API_KEY is not set");
+                }
+                Ok(())
+            }
         }
     }
 
@@ -45,6 +55,7 @@ impl NamingProvider {
         match self {
             Self::Ollama(c) => c.image_max_size,
             Self::Gemini(c) => c.image_max_size,
+            Self::Claude(c) => c.image_max_size,
         }
     }
 
@@ -52,6 +63,7 @@ impl NamingProvider {
         match self {
             Self::Ollama(cfg) => ollama::generate_filename(http, cfg, image_b64).await,
             Self::Gemini(cfg) => gemini::generate_filename(http, cfg, image_b64).await,
+            Self::Claude(cfg) => claude::generate_filename(http, cfg, image_b64).await,
         }
     }
 }
