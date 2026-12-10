@@ -1,5 +1,5 @@
 <p align="center">
-    <img src="https://github.com/user-attachments/assets/b82fb45f-f583-440e-a7f0-c6559125afcc" alt="Montscan" width="auto" />
+    <img src="https://github.com/user-attachments/assets/94cde99a-3532-41ce-b863-568d19aa76ea" width="256" alt="Montscan" width="auto" />
 </p>
 
 <p align="center">
@@ -27,12 +27,9 @@
 
 ## Self-hosted naming and filing for scanned documents
 
-**Montscan** receives scanned documents from your network scanner, reads them with a vision model, gives each file a descriptive, dated name, and delivers it wherever you keep your documents. It speaks FTP, SFTP, SCP and SMB, so most scanners work with it without extra software.
+**Montscan** receives scanned documents from your network scanner, reads them with a local Ollama vision model, gives each file a descriptive, dated name, and delivers it wherever you keep your documents. It speaks FTP, SFTP, SCP and SMB, so most scanners work with it without extra software.
 
-By default, naming runs locally through Ollama, so your documents are never sent to a third-party AI service and no API key is needed. If your machine can't run a vision model, you can use the Google Gemini API or the Anthropic Claude API instead (see [Naming](#naming-ollama-gemini-or-claude)).
-
-> [!WARNING]
-> With Gemini or Claude, the first page of every scan is sent to Google or Anthropic. Don't use them for documents that must stay on your network.
+Naming runs locally through Ollama, so your documents are never sent to a third-party AI service and no API key is needed.
 
 ---
 
@@ -49,7 +46,7 @@ If it's useful to you, a star on GitHub is appreciated.
 ## Features
 
 - Receives scans over FTP, SFTP or legacy SCP, by polling a remote SMB share, or by watching a local folder
-- Reads each document with a local Ollama vision model, the Gemini API or the Claude API, and generates a dated, descriptive filename
+- Reads each document with an Ollama vision model and generates a dated, descriptive filename
 - Delivers the result to WebDAV (Nextcloud, ownCloud, etc.), an SMB/CIFS share, or a local output folder (or renames it in place)
 - Ships as a single binary and a Docker Compose setup
 
@@ -116,7 +113,6 @@ Montscan is a single Rust crate with all code in `src/`. It doesn't need any ext
 
 - Rust 1.92 or newer, if you build from source
 - [Ollama](https://ollama.ai/) with a vision model, such as `qwen3-vl:8b` (the default), `llava` or `llama3.2-vision`
-- Alternatively, a [Gemini API key](https://aistudio.google.com/apikey) or an [Anthropic API key](https://console.anthropic.com/) if you can't run Ollama
 - Optionally, a WebDAV server or SMB share to deliver files to
 
 ## Installation
@@ -227,21 +223,7 @@ This is the legacy SCP protocol (`scp -t`), which is what most scanners and `scp
 | `SAMBA_SHARE` | Destination share | `scans` |
 | `SAMBA_PATH` | Path within the share | `scans` |
 
-### Naming (Ollama, Gemini or Claude)
-
-| Variable | Description | Default |
-|---|---|---|
-| `AI_PROVIDER` | `ollama`, `gemini` or `claude`. If unset, the first provider with an API key is used (Gemini, then Claude), Ollama when there is none | *(auto)* |
-| `GEMINI_API_KEY` | Google Gemini API key. Required when the provider is `gemini`; Montscan refuses to start without it | |
-| `GEMINI_MODEL` | Gemini model (must accept images) | `gemini-3.5-flash-lite` |
-| `GEMINI_TIMEOUT` | Seconds to wait before falling back to a timestamped name | `120` |
-| `GEMINI_IMAGE_MAX_SIZE` | Longest side, in pixels, of the page image sent to Gemini | `1536` |
-| `ANTHROPIC_API_KEY` | Anthropic API key. Required when the provider is `claude`; Montscan refuses to start without it | |
-| `CLAUDE_MODEL` | Claude model (must accept images) | `claude-haiku-5-5` |
-| `CLAUDE_TIMEOUT` | Seconds to wait before falling back to a timestamped name | `120` |
-| `CLAUDE_IMAGE_MAX_SIZE` | Longest side, in pixels, of the page image sent to Claude. The API downscales above ~1568 | `1536` |
-
-The Ollama settings below only apply when the provider is `ollama`. `MAX_CONCURRENT_DOCUMENTS` and `LANGUAGE` apply to all providers.
+### Naming (Ollama)
 
 | Variable | Description | Default |
 |---|---|---|
@@ -295,7 +277,7 @@ FTP_ENABLED=false
 ```bash
 cp .env.example .env
 # edit .env
-set -a; source .env; set +a
+export $(grep -v '^#' .env | xargs)
 ./target/release/montscan
 ```
 
@@ -320,7 +302,7 @@ COMPOSE_PROFILES=gpu
 OLLAMA_GPU_COUNT=1
 ```
 
-Leave `COMPOSE_PROFILES=cpu` (or unset) for CPU only. If you use Gemini or Claude, set `COMPOSE_PROFILES=` (empty) so the Ollama container isn't started.
+Leave `COMPOSE_PROFILES=cpu` (or unset) for CPU only.
 
 Follow the logs with `docker-compose logs -f` and stop everything with `docker-compose down`.
 
