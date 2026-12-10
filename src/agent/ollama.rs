@@ -1,22 +1,8 @@
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 
+use crate::agent::naming;
 use crate::config::{KeepAlive, OllamaConfig};
-
-const PROMPT_TEMPLATE: &str = "Based on this scanned document image, generate a concise, descriptive filename (without extension).
-The filename should:
-- Be 3-6 words maximum
-- In {language}
-- Use underscores instead of spaces
-- Be descriptive of the document's content
-- Use uppercase letters
-- Not include special characters except underscores and hyphens
-- Include relevant name if mentioned in the document
-- Include relevant date if mentioned in the document at the end of the filename (format: yyyy-mm-dd)
-
-Example: INVOICE_AMAZON_JOHN_2023-11-15
-
-Respond with ONLY the filename, nothing else.";
 
 #[derive(Serialize)]
 struct ChatRequest<'a> {
@@ -77,7 +63,7 @@ pub async fn generate_filename(
         }
         Err(e) => {
             tracing::warn!("{e:#}");
-            fallback_filename()
+            naming::fallback_filename()
         }
     }
 }
@@ -91,7 +77,7 @@ async fn request(
         model: &cfg.model,
         messages: [Message {
             role: "user",
-            content: PROMPT_TEMPLATE.replace("{language}", &cfg.language),
+            content: naming::user_prompt(&cfg.language),
             images: [image_b64],
         }],
         stream: false,
@@ -135,7 +121,7 @@ async fn request(
         parsed.total_duration as f64 / 1e9,
         parsed.load_duration as f64 / 1e9,
     );
-    let name = sanitize_filename(parsed.message.content.trim());
+    let name = naming::sanitize_filename(parsed.message.content.trim());
     if name.is_empty() {
         if parsed.done_reason == "length" {
             let thinking = parsed.message.thinking.chars().count();
@@ -151,49 +137,9 @@ async fn request(
     Ok(name)
 }
 
-pub fn fallback_filename() -> String {
-    format!("scan_{}.pdf", chrono::Local::now().format("%Y%m%d_%H%M%S"))
-}
-
-fn sanitize_filename(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| match c {
-            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
-            c if c.is_control() => '_',
-            c => c,
-        })
-        .collect();
-    let cleaned = cleaned.strip_suffix(".pdf").unwrap_or(&cleaned);
-    let cleaned = cleaned.strip_suffix(".PDF").unwrap_or(cleaned);
-    cleaned.to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn sanitizes_model_output() {
-        assert_eq!(
-            sanitize_filename("INVOICE_ACME_2024-01-02"),
-            "INVOICE_ACME_2024-01-02"
-        );
-        assert_eq!(
-            sanitize_filename("A/B\\C:D*E?F\"G<H>I|J"),
-            "A_B_C_D_E_F_G_H_I_J"
-        );
-        assert_eq!(sanitize_filename("REPORT.pdf"), "REPORT");
-        assert_eq!(sanitize_filename("REPORT.PDF"), "REPORT");
-        assert_eq!(sanitize_filename("TWO\nLINES"), "TWO_LINES");
-    }
-
-    #[test]
-    fn fallback_looks_like_a_scan_name() {
-        let name = fallback_filename();
-        assert!(name.starts_with("scan_") && name.ends_with(".pdf"));
-        assert_eq!(name.len(), "scan_YYYYMMDD_HHMMSS.pdf".len());
-    }
 
     #[test]
     fn serializes_chat_request() {
