@@ -1,5 +1,5 @@
 <p align="center">
-    <img src="https://github.com/user-attachments/assets/94cde99a-3532-41ce-b863-568d19aa76ea" width="256" alt="Montscan" width="auto" />
+    <img src="https://github.com/user-attachments/assets/94cde99a-3532-41ce-b863-568d19aa76ea" width="256" alt="Montscan" />
 </p>
 
 <p align="center">

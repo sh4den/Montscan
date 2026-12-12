@@ -105,19 +105,29 @@ fn parse_think(value: &str) -> Option<bool> {
 
 /// `AI_PROVIDER` explicitly picks the provider. Otherwise the first provider
 /// with an API key wins (Gemini, then Claude), and Ollama is used when there
-/// is none.
+/// is none. Unknown values are reported and treated as unset.
 fn select_provider(
     explicit: Option<&str>,
     has_gemini_key: bool,
     has_claude_key: bool,
 ) -> AiProvider {
-    match explicit {
-        Some("gemini") => AiProvider::Gemini,
-        Some("claude") => AiProvider::Claude,
-        Some("ollama") => AiProvider::Ollama,
-        _ if has_gemini_key => AiProvider::Gemini,
-        _ if has_claude_key => AiProvider::Claude,
-        _ => AiProvider::Ollama,
+    let explicit = explicit.map(|v| v.trim().to_ascii_lowercase());
+    match explicit.as_deref() {
+        Some("gemini") => return AiProvider::Gemini,
+        Some("claude") => return AiProvider::Claude,
+        Some("ollama") => return AiProvider::Ollama,
+        Some(other) => tracing::warn!(
+            "Unknown AI_PROVIDER \"{other}\" (expected ollama, gemini or claude); \
+             picking a provider from the configured API keys"
+        ),
+        None => {}
+    }
+    if has_gemini_key {
+        AiProvider::Gemini
+    } else if has_claude_key {
+        AiProvider::Claude
+    } else {
+        AiProvider::Ollama
     }
 }
 
@@ -227,7 +237,10 @@ mod tests {
         assert_eq!(select_provider(Some("claude"), true, false), Claude);
         assert_eq!(select_provider(Some("gemini"), false, true), Gemini);
         assert_eq!(select_provider(Some("ollama"), true, true), Ollama);
+        assert_eq!(select_provider(Some("Claude"), true, false), Claude);
+        assert_eq!(select_provider(Some(" GEMINI "), false, true), Gemini);
         assert_eq!(select_provider(Some("bogus"), false, true), Claude);
+        assert_eq!(select_provider(Some("bogus"), false, false), Ollama);
     }
 
     #[test]
